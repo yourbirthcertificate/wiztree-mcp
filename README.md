@@ -65,3 +65,9 @@ go build -trimpath -ldflags="-s -w" -o wiztree-mcp.exe .
 ```
 
 The server uses the official Go MCP SDK. Dependency versions and checksums are in `go.mod` and `go.sum`. Third-party license texts accompany the executable. [Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk)
+
+## Node implementation (`node/`)
+
+An alternative server in [`node/`](node) that indexes each WizTree scan into SQLite so follow-up questions (drill-down, search,
+SHA-256-verified duplicates, scan-to-scan diffs, a cleanup advisor, treemap image, optional silent admin scans, cancel) need no
+rescan. Requires Node 22.5+. See [`node/README.md`](node/README.md). The Go server above is unchanged.

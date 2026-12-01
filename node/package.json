@@ -1,0 +1,10 @@
+{
+  "name": "wiztree-mcp",
+  "version": "1.1.0",
+  "description": "MCP server for WizTree: scan, index and query disk usage",
+  "type": "module",
+  "bin": { "wiztree-mcp": "src/index.mjs" },
+  "scripts": { "start": "node src/index.mjs", "test": "node test/smoke.mjs" },
+  "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "zod": "^4.6.7" },
+  "engines": { "node": ">=22.5" }
+}

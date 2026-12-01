@@ -1,0 +1,33 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { spawn, spawnSync } from 'node:child_process';
+const J = (r) => { try { return JSON.parse(r.content[0].text); } catch { return r.content[0].text; } };
+const c = new Client({ name: 't', version: '0' });
+await c.connect(new StdioClientTransport({ command: 'node', args: ['src/index.mjs'] }));
+console.log('stdio tools:', (await c.listTools()).tools.length);
+let r = J(await c.callTool({ name: 'wiztree_scan', arguments: { path: 'C:/Users/pierr/Documents/jc3-rtx', admin: false, limit: 3, rank_by: 'size' } }));
+console.log('scan ->', r.status, r.entries_indexed, 'report keys', Object.keys(r.report), 'top file', r.report.largest_files[0].size, 'subfolder', r.report.largest_subfolders[0].path);
+// cancel
+let j = J(await c.callTool({ name: 'wiztree_scan', arguments: { path: 'C:/Users/pierr/AppData/Local', admin: false, treemap: false, wait_seconds: 3 } }));
+console.log('long scan ->', j.status, j.job);
+let again = J(await c.callTool({ name: 'wiztree_scan', arguments: { path: 'C:/Users/pierr/AppData/Local', admin: false, treemap: false, wait_seconds: 1 } }));
+console.log('joined same job ->', again.job === j.job);
+console.log('cancel ->', J(await c.callTool({ name: 'wiztree_cancel_scan', arguments: { job: j.job } })));
+await new Promise((r) => setTimeout(r, 2000));
+console.log('WizTree procs left:', spawnSync('tasklist', ['/FI', 'IMAGENAME eq WizTree64.exe', '/NH'], { encoding: 'utf8' }).stdout.trim());
+const d = J(await c.callTool({ name: 'wiztree_drives', arguments: {} }));
+console.log('drives:', d.map((x) => `${x.drive}${x.type}`).join(' '));
+await c.close();
+// HTTP
+const srv = spawn('node', ['src/index.mjs', '--http', '--port', '57433'], { stdio: ['ignore', 'ignore', 'pipe'] });
+await new Promise((r) => srv.stderr.once('data', r));
+const hc = new Client({ name: 'h', version: '0' });
+await hc.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:57433/mcp')));
+const names = (await hc.listTools()).tools.map((t) => t.name);
+console.log('http tools:', names.length, 'delete exposed:', names.includes('wiztree_delete'), 'setup exposed:', names.includes('wiztree_setup_elevation'));
+console.log('http call ->', J(await hc.callTool({ name: 'wiztree_elevation_status', arguments: {} })).read_only_mode);
+await hc.close();
+const curl = (args) => spawnSync('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', ...args], { encoding: 'utf8' }).stdout;
+console.log('bad Host ->', curl(['-H', 'Host: evil.example:57433', 'http://127.0.0.1:57433/mcp']), ' browser Origin ->', curl(['-H', 'Origin: http://evil.example', 'http://127.0.0.1:57433/mcp']));
+srv.kill();
